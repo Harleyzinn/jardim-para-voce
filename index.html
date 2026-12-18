@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Um jardim pra você</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;color:#f3e6ff;font-family:Georgia,"Times New Roman",serif;background:#06010f}
+  body::before{content:"";position:fixed;inset:-20%;background:
+    radial-gradient(60% 22% at 50% 28%,#7a1fd066,transparent 70%),
+    radial-gradient(30% 34% at 72% 22%,#b02ee055,transparent 70%),
+    radial-gradient(40% 30% at 25% 40%,#3a1a9a55,transparent 70%),
+    radial-gradient(70% 30% at 50% 85%,#2a0a5c77,transparent 70%);
+    animation:aurora 14s ease-in-out infinite alternate}
+  @keyframes aurora{to{transform:translate(4%,-2%) scale(1.08) skewX(-6deg)}}
+  canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;touch-action:none}
+  .tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity 1.4s}
+  .oculto{opacity:0!important;pointer-events:none}
+  h1{font-weight:400;font-style:italic;font-size:clamp(28px,7vw,52px);margin:0 0 28px;text-shadow:0 0 24px #a040ff}
+  button{font:italic 18px Georgia,serif;color:#fff;background:#7b2ccf;border:0;border-radius:99px;padding:14px 34px;cursor:pointer;box-shadow:0 0 34px #c77dffaa}
+  #frase{position:fixed;left:0;right:0;bottom:calc(4vh + env(safe-area-inset-bottom));text-align:center;padding:0 24px;font-style:italic;font-size:clamp(19px,4.8vw,30px);line-height:1.5;text-shadow:0 0 18px #000,0 0 8px #000;transition:opacity 1.6s;pointer-events:none}
+  #dica{position:fixed;top:calc(16px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:13px;font-style:italic;opacity:.6;pointer-events:none;transition:opacity 1.4s}
+  @media (prefers-reduced-motion:reduce){body::before{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="dica" class="oculto">arraste pra girar · aproxime com dois dedos ou a rolagem</div>
+<div id="frase" class="oculto" aria-live="polite"></div>
+<div id="inicio" class="tela">
+  <h1 id="titulo">Plantei um jardim pra você</h1>
+  <button id="abrir">ver florescer 🌸</button>
+</div>
+
+<script>
+// ===== PERSONALIZE AQUI =====
+const NOME = "Ari";
+const FRASES = [
+  "Plantei um jardim que só acende de noite…",
+  "com rosas, tulipas, margaridas e lavandas,",
+  "e no meio a flor de maracujá,",
+  "que também chamam de flor da paixão.",
+  "Cada luzinha é um pedaço do que eu sinto.",
+  "Sou apaixonado por você ❤"
+];
+// ============================
+
+const $ = id => document.getElementById(id);
+const cv = $("c"), gl = cv.getContext("webgl2", {antialias:false});
+const movel = Math.min(innerWidth, innerHeight) < 700;
+const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rnd = (a=1,b=0) => b + Math.random()*(a-b);
+const TAU = Math.PI*2;
+const mistura = (a,b,t) => a.map((v,i) => v + (b[i]-v)*t);
+const D = movel ? .65 : 1;            // menos pontos no celular
+
+// ----- pontos: posição, cor, tamanho, hora de nascer -----
+const dados = [];
+function ponto(x,y,z, cor, tam, nasce, vibra=1){
+  dados.push(x,y,z, cor[0],cor[1],cor[2], tam, nasce, vibra);
+}
+
+const ROXO=[.55,.18,.95], LILAS=[.78,.55,1], BRANCO=[1,.94,1], AZUL=[.3,.22,.9], ROSA=[1,.45,.85], OURO=[1,.85,.45];
+
+// Uma flor de maracujá: 10 pétalas pontudas, coroa de filamentos e o miolo.
+function flor(cx,cy,cz, R, nasce, incX=0, incY=0){
+  // (u,v,w) locais -> mundo, com a flor levemente inclinada
+  const pos = (u,v,w) => {
+    const y = v*Math.cos(incX) - w*Math.sin(incX), w1 = v*Math.sin(incX) + w*Math.cos(incX);
+    return [cx + u*Math.cos(incY) + w1*Math.sin(incY), cy + y, cz - u*Math.sin(incY) + w1*Math.cos(incY)];
+  };
+  const P = (a,r,w, cor, tam, t) => ponto(...pos(Math.cos(a)*r, Math.sin(a)*r, w), cor, tam, t);
+  const n = Math.round(R*R*D*520 + 90);
+  for (let i=0;i<10;i++){
+    const a = i/10*TAU + .3, fora = i%2 ? .93 : 1, fundo = i%2 ? -.06*R : -.1*R;
+    for (let j=0;j<n;j++){
+      const borda = j%3 === 0;
+      const u = j%9 === 1 ? rnd(1) : Math.sqrt(rnd(1));
+      let v = borda ? (rnd(1)<.5?-1:1) : rnd(1,-1);
+      if (j%9 === 1) v = 0;                                  // nervura do meio
+      const larg = .42*Math.pow(Math.sin(Math.PI*Math.min(1,.08+u*.92)), .8)*(1-u*u*.35);
+      const r = R*fora*(.16 + .84*u), da = v*larg*R/Math.max(r,.01)*.62;
+      const cor = borda || v === 0 ? mistura(LILAS,BRANCO,u*.7) : mistura(ROXO,LILAS,u*.8+rnd(.2));
+      P(a+da, r, fundo + u*u*.16*R + v*v*.05*R, cor, borda?.022:.017, nasce + u*2.2 + rnd(.3));
+    }
+  }
+  // coroa: fios ondulados, roxos na base, claros no meio e nas pontas
+  for (const [fios, comp, alt] of [[80,.72,.05],[56,.55,.1],[34,.33,.16]]){
+    for (let f=0;f<Math.round(fios*(R>.5?1:.6));f++){
+      const a = f/fios*TAU + rnd(.04), c = comp*rnd(1.08,.9), fase = rnd(TAU);
+      const passos = Math.round((R*42+10)*D);
+      for (let k=0;k<passos;k++){
+        const s = k/passos, onda = Math.sin(s*9+fase)*.07*s;
+        const cor = s<.3 ? ROXO : s<.5 ? BRANCO : s<.72 ? AZUL : mistura(LILAS,BRANCO,s-.3);
+        P(a+onda, R*(.14 + s*c), alt*R + Math.sin(s*Math.PI)*.1*R, cor, s>.93?.034:.015, nasce + 1.6 + s*1.8);
+      }
+    }
+  }
+  // miolo: coluna, 5 estames dourados e 3 estigmas
+  for (let k=0;k<n;k++){
+    const a = rnd(TAU), r = R*.15*Math.sqrt(rnd(1));
+    P(a, r, .14*R + rnd(.04)*R, mistura(ROSA,BRANCO,rnd(1)), .016, nasce + 2.6 + rnd(1));
+  }
+  for (const [qtd, raio, alto, cor, bola] of [[5,.27,.34,OURO,.055],[3,.14,.48,ROSA,.045]]){
+    for (let i=0;i<qtd;i++){
+      const a = i/qtd*TAU + (qtd===3?.5:0);
+      for (let k=0;k<26*D;k++){ const s = k/(26*D); P(a, R*raio*s, R*(.16 + alto*Math.sin(s*1.7)*.8), LILAS, .018, nasce+3+s); }
+      for (let k=0;k<50*D;k++)
+        ponto(...pos(Math.cos(a)*R*raio+rnd(1,-1)*R*bola, Math.sin(a)*R*raio+rnd(1,-1)*R*bola*.6, R*(.16+alto*.8)+rnd(1,-1)*R*bola*.4), cor, .022, nasce+4+rnd(.5));
+    }
+  }
+}
+
+// Ramo que cresce passando pelos pontos dados (curva suave)
+function curva(p, t){
+  const n = p.length-1, i = Math.min(n-1, Math.floor(t*n)), f = t*n - i;
+  const [a,b,c,d] = [p[Math.max(0,i-1)], p[i], p[i+1], p[Math.min(n,i+2)]];
+  return [0,1,2].map(k => .5*(2*b[k] + (c[k]-a[k])*f + (2*a[k]-5*b[k]+4*c[k]-d[k])*f*f + (3*b[k]-a[k]-3*c[k]+d[k])*f*f*f));
+}
+function ramo(p, nasce, dur, grosso){
+  const n = Math.round(1100*D);
+  for (let i=0;i<n;i++){
+    const t = i/n, [x,y,z] = curva(p,t), g = grosso*(1-t*.75);
+    const torce = t*38;                                     // dois fios entrelaçados
+    for (const s of [0,Math.PI])
+      ponto(x+Math.cos(torce+s)*g+rnd(.008,-.008), y+rnd(.008,-.008), z+Math.sin(torce+s)*g,
+            mistura(AZUL,LILAS,rnd(.7)), i%23?.016:.045, nasce + t*dur);
+  }
+}
+// gavinha: a molinha típica do maracujazeiro
+function gavinha(x,y,z, dir, comp, nasce){
+  const n = Math.round(170*D);
+  for (let i=0;i<n;i++){
+    const s = i/n, volta = Math.max(0,s-.3)*30, r = .09*(1-s*.6)*Math.min(1,Math.max(0,s-.3)*5);
+    ponto(x + dir*comp*s + Math.cos(volta)*r, y + Math.sin(s*2.4)*comp*.45 + Math.sin(volta)*r, z + Math.sin(volta)*r,
+          mistura(ROXO,BRANCO,s*.6), .015, nasce + s*1.4);
+  }
+}
+// folha de três pontas
+function folha(x,y,z, giro, tam, nasce){
+  for (const [da, c] of [[0,1],[.95,.75],[-.95,.75]]){
+    const a = giro+da, n = Math.round(260*D*c);
+    for (let i=0;i<n;i++){
+      const u = rnd(1), v = i%3 ? rnd(1,-1) : (i%2?1:-1)*(i%9?1:0);
+      const l = Math.sin(Math.PI*u)*.26*c*tam, r = u*c*tam;
+      ponto(x + Math.cos(a)*r - Math.sin(a)*v*l, y + Math.sin(a)*r + Math.cos(a)*v*l, z + Math.abs(v)*l*.6,
+            v===0||Math.abs(v)===1 ? [.6,.4,1] : [.28,.12,.7], .016, nasce + u);
+    }
+  }
+}
+function botao(x,y,z, tam, nasce){
+  for (let i=0;i<34;i++){ const s=i/34; ponto(x+Math.sin(s*3)*.02, y+tam*2.2*(1-s)+tam, z, ROXO, .013, nasce+s*.6); }
+  for (let i=0;i<150*D;i++){
+    const u = rnd(1), a = rnd(TAU), r = Math.sin(Math.PI*u)*tam*.6;
+    ponto(x+Math.cos(a)*r, y+tam-u*tam*2, z+Math.sin(a)*r, mistura(ROXO,BRANCO,u*u), .018, nasce+.6+u);
+  }
+}
+
+// ----- outras flores -----
+const VERDE=[.12,.5,.42], VERDE_C=[.3,.85,.65], CHAO=-3.25;
+function haste(x,z,topo, nasce){
+  const curvaX = rnd(.2,-.2), n = Math.round((topo-CHAO)*60*D);
+  for (let i=0;i<n;i++){
+    const s=i/n; ponto(x+Math.sin(s*Math.PI)*curvaX, CHAO+(topo-CHAO)*s, z, mistura(VERDE,VERDE_C,s*.6), .02, nasce+s*2.5);
+  }
+  for (const l of [-1,1]){
+    const y = CHAO+(topo-CHAO)*rnd(.55,.2);
+    for (let i=0;i<70*D;i++){
+      const u=rnd(1), v=rnd(1,-1), larg=Math.sin(Math.PI*u)*.09;
+      ponto(x+l*u*.38, y+u*.28-u*u*.1+v*larg, z+v*larg, mistura(VERDE,VERDE_C,u*.5), .016, nasce+1+u);
+    }
+  }
+}
+// pétalas em volta de um eixo: serve pra tulipa (abre pouco) e rosa (várias camadas)
+function taca(x,y,z, R, petalas, abre, cor, giroP, nasce, n){
+  for (let i=0;i<petalas;i++){
+    const a = i/petalas*TAU + giroP;
+    for (let j=0;j<n*D;j++){
+      const borda = j%3===0;
+      const u = borda && j%2 ? rnd(1,.94) : Math.sqrt(rnd(1));
+      const v = borda && !(j%2) ? (rnd(1)<.5?-1:1) : rnd(1,-1);
+      const larg = R*.62*Math.pow(Math.sin(Math.PI*(.08+.78*u)),.6);
+      const phi = abre*(.5+.7*u), r = R*u*Math.sin(phi) + .02 - v*v*larg*.2;
+      ponto(x+Math.cos(a)*r - Math.sin(a)*v*larg, y+R*u*Math.cos(phi)+v*v*larg*.25, z+Math.sin(a)*r + Math.cos(a)*v*larg,
+            borda ? mistura(cor,BRANCO,.55) : mistura(cor,ROXO,1-u), borda?.022:.018, nasce+u*1.6+rnd(.3));
+    }
+  }
+}
+function rosa(x,z,topo,R,cor,t){
+  haste(x,z,topo,t);
+  [[3,.25],[4,.55],[5,.9],[6,1.3]].forEach(([p,abre],i) => taca(x,topo,z, R*(.55+i*.17), p, abre, cor, i*.7, t+2+i*.35, 70+i*12));
+}
+function tulipa(x,z,topo,R,cor,t){
+  haste(x,z,topo,t);
+  taca(x,topo,z, R, 3, .42, cor, rnd(TAU), t+2.2, 170);
+  taca(x,topo,z, R*.92, 3, .26, cor, rnd(TAU), t+2.4, 110);
+}
+function margarida(x,z,topo,R,cor,t){
+  haste(x,z,topo,t);
+  const incl = rnd(.75,.35);                      // virada um pouco pra frente
+  const P = (a,r,c,tam,q) => ponto(x+Math.cos(a)*r, topo+Math.sin(a)*r*Math.cos(incl), z+Math.sin(a)*r*Math.sin(incl), c, tam, q);
+  for (let i=0;i<18;i++) for (let j=0;j<34*D;j++){
+    const u=j/(34*D); P(i/18*TAU + rnd(1,-1)*.13*Math.sin(Math.PI*u), R*(.18+.82*u), mistura(cor,BRANCO,u), .02, t+2.3+u*1.4);
+  }
+  for (let j=0;j<120*D;j++) P(rnd(TAU), R*.2*Math.sqrt(rnd(1)), OURO, .022, t+3.4+rnd(.5));
+}
+function lavanda(x,z,topo,t){
+  haste(x,z,topo-.6,t);
+  for (let i=0;i<190*D;i++){
+    const s=rnd(1), a=rnd(TAU), r=.09*(1-s*.7)+.01;
+    ponto(x+Math.cos(a)*r, topo-.65+s*.75, z+Math.sin(a)*r, mistura(ROXO,LILAS,rnd(1)), rnd(.036,.022), t+2+s*1.8);
+  }
+}
+
+// ----- composição -----
+const RX = movel ? 3.1 : 5, RZ = 2.8;
+// grama e chão
+for (let i=0;i<(movel?650:1300);i++){
+  const a=rnd(TAU), d=Math.sqrt(rnd(1)), x=Math.cos(a)*d*RX*1.15, z=Math.sin(a)*d*RZ*1.15;
+  const h=rnd(.45,.12), torto=rnd(.16,-.16), n=Math.round(14*D);
+  for (let k=0;k<n;k++){ const s=k/n; ponto(x+torto*s*s, CHAO+h*s, z, mistura([.08,.2,.45],VERDE_C,s*rnd(1,.5)), .017*(1-s*.5), d*3+s); }
+}
+// canteiros: espalha em espiral pra não amontoar, deixando o meio pro arco
+{
+  const tipos = [
+    (x,z,t) => rosa(x,z,rnd(-1.5,-2.3), rnd(.44,.34), [[.95,.2,.5],[.7,.25,1],[1,.5,.75]][Math.random()*3|0], t),
+    (x,z,t) => tulipa(x,z,rnd(-1.6,-2.4), rnd(.52,.4), [[1,.35,.6],[.55,.4,1],[1,.65,.45]][Math.random()*3|0], t),
+    (x,z,t) => margarida(x,z,rnd(-1.8,-2.6), rnd(.34,.24), [[.75,.65,1],[1,.6,.85]][Math.random()*2|0], t),
+    (x,z,t) => lavanda(x,z,rnd(-1.4,-2.2), t)
+  ];
+  const quantos = movel ? 30 : 48;
+  for (let i=0;i<quantos;i++){
+    const d = Math.sqrt((i+.5)/quantos)*.82+.18, a = i*2.39996;
+    let x = Math.cos(a)*d*RX + rnd(.2,-.2), z = Math.sin(a)*d*RZ + rnd(.2,-.2);
+    if (z > .9 && Math.abs(x) < 1.2) x += x<0 ? -1.3 : 1.3;          // não tampa a flor do meio
+    tipos[i%4](x, z, 1 + d*5 + rnd(1.5));
+  }
+}
+// lua crescente
+for (let i=0;i<2200*D;){
+  const x=rnd(1,-1), y=rnd(1,-1);
+  if (x*x+y*y>1 || (x-.45)*(x-.45)+(y-.2)*(y-.2)<.75) continue;
+  ponto((movel?-1.5:-3.4)+x*.55, 2.9+y*.55, -2.6, mistura(LILAS,BRANCO,rnd(1)), .024, 1+rnd(3), 0); i++;
+}
+// borboletas: guardam só o formato; o voo e o bater de asas são feitos na placa de vídeo
+for (let b=0;b<(movel?6:10);b++){
+  const cor = [[1,.55,.9],[.55,.7,1],OURO,LILAS][b%4];
+  for (let i=0;i<150*D;i++){
+    const a=rnd(TAU), borda=i%3===0, d=borda?1:Math.sqrt(rnd(1)), cima=i%5<3;
+    const lado=i%2?1:-1, x=lado*(.02+(1+Math.cos(a)*d)*(cima?.11:.075)), y=(cima?.07:-.08)+Math.sin(a)*d*(cima?.1:.07);
+    ponto(x, y, 0, borda?mistura(cor,BRANCO,.5):cor, .018, 7+b*1.2, 10+b);
+  }
+}
+const tronco = [[0,-3.2,0],[.22,-2.4,.15],[-.16,-1.6,-.1],[.14,-.8,.05],[0,.35,-.12]];
+ramo(tronco, 0, 7, .06);
+for (const l of [-1,1]){
+  // raízes se abrindo
+  for (let i=0;i<5;i++)
+    ramo([[0,-3.1,0],[l*rnd(.7,.2),-3.2-rnd(.1),rnd(.5,-.5)],[l*rnd(1.7,.8),-3.35-rnd(.35),rnd(.8,-.8)]], .3+i*.2, 3, .012);
+  // ramos que sobem e emolduram
+  const arco = [[0,-3,0],[l*.9,-2.5,.3*l],[l*1.75,-1.2,-.2],[l*1.85,.5,.35],[l*1.7,2,-.3*l],[l*1.05,2.85,.1],[l*.3,2.7,.3]];
+  ramo(arco, 2, 12, .045);
+  for (let i=2;i<12;i++){
+    const t = i/12.5, [x,y,z] = curva(arco,t), quando = 2 + t*12;
+    gavinha(x,y,z, (i%2?-l:l), rnd(.55,.3), quando);
+    if (i%2) folha(x,y,z, l>0 ? rnd(.8,-.8) : Math.PI+rnd(.8,-.8), rnd(.46,.3), quando+.5);
+    else if (i>3) botao(x - l*.12, y-.5, z, rnd(.11,.07), quando+1);
+  }
+}
+for (const [a,b,t] of [[[.05,-1.7,0],[-1,-.7,.5],6],[[0,-1.2,0],[1.05,-.55,-.5],7]]){
+  ramo([a, mistura(a,b,.5).map((v,i)=>v+(i===1?-.18:0)), b], t, 3, .022);
+  gavinha(...b, Math.sign(b[0]), .45, t+3);
+}
+flor( 0,   .45,  .05, 1.12,  8,  .12, 0);
+flor(-1.32, 2.05,  .35, .46, 14,  .25, .45);
+flor( 1.62,  .75, -.25, .42, 15.5, .1, -.6);
+flor( 1.02, -.62,  .55, .3,  17,  -.15, -.3);
+flor(-1.05, -.72, -.5,  .26, 18,  -.1,  .4);
+// vaga-lumes e poeira de luz (já nascem acesos, flutuando)
+for (let i=0;i<(movel?500:1100);i++)
+  ponto(rnd(6,-6), rnd(4,-3), rnd(3,-3), mistura(ROXO,BRANCO,rnd(1)), i%40?rnd(.02,.008):.08, -10, 9);
+
+const TOTAL = dados.length/9;
+
+// ----- placa de vídeo: os pontos ficam parados na memória; só a câmera e o tempo mudam -----
+function sombreador(tipo, fonte){
+  const s = gl.createShader(tipo); gl.shaderSource(s, fonte); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, sombreador(gl.VERTEX_SHADER, `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 c; layout(location=2) in float tam;
+layout(location=3) in float nasce; layout(location=4) in float vibra;
+uniform float t, giro, incl, zoom, escala; uniform vec2 tela, pan;
+out vec3 cor; out float a;
+void main(){
+  float q = smoothstep(0.0, 1.4, t - nasce);
+  float f = float(gl_VertexID);
+  vec3 m = p + vibra*0.011*vec3(sin(t*1.3+p.y*3.0), sin(t*1.1+p.x*4.0), cos(t+p.y*2.0));
+  if (vibra >= 10.0){
+    float b = vibra - 10.0, v = t*(0.16 + 0.015*b) + b*2.3;
+    float bate = abs(sin(t*9.0 + b));
+    m = vec3(p.x*(0.25+0.75*bate), p.y + abs(p.x)*(1.0-bate)*0.6, 0.0)
+      + vec3(sin(v)*(1.4+mod(b,3.0)*0.8), -0.6 + sin(v*2.3+b)*0.9 + mod(b,4.0)*0.35, cos(v*1.4+b)*1.8);
+  } else if (vibra > 1.0) m.y += sin(t*0.25+f)*0.25;
+  if (vibra < 10.0) m += (1.0-q)*(1.0-q)*0.35*vec3(sin(f), cos(f*1.7), sin(f*2.3));
+  float x = m.x*cos(giro) - m.z*sin(giro), z = m.x*sin(giro) + m.z*cos(giro);
+  float y = m.y*cos(incl) - z*sin(incl), z2 = m.y*sin(incl) + z*cos(incl);
+  float persp = 8.0/(8.0 - clamp(z2, -5.0, 5.0));
+  vec2 s = vec2(x, y)*persp*escala*zoom + pan;
+  gl_Position = vec4(s*2.0/tela, 0, 1);
+  float pisca = 0.82 + 0.18*sin(t*2.2 + f*0.37);
+  gl_PointSize = tam*escala*persp*pow(zoom, 0.8)*3.6*(0.3+0.7*q);
+  cor = c*clamp(0.85 + z2*0.22, 0.45, 1.25);
+  a = q*pisca;
+}`));
+gl.attachShader(prog, sombreador(gl.FRAGMENT_SHADER, `#version 300 es
+precision mediump float; in vec3 cor; in float a; out vec4 saida;
+void main(){
+  float d = length(gl_PointCoord - 0.5)*2.0;
+  float miolo = smoothstep(0.55, 0.1, d), halo = max(0.0, 1.0-d);
+  vec3 rgb = (cor*(miolo*0.52 + halo*halo*0.2) + vec3(miolo*miolo*0.04))*a;
+  saida = vec4(rgb, max(rgb.r, max(rgb.g, rgb.b)));
+}`));
+gl.linkProgram(prog); gl.useProgram(prog);
+const U = {}; for (const n of ["t","giro","incl","zoom","escala","tela","pan"]) U[n] = gl.getUniformLocation(prog, n);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dados), gl.STATIC_DRAW);
+[[0,3,0],[1,3,12],[2,1,24],[3,1,28],[4,1,32]].forEach(([i,n,d]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,n,gl.FLOAT,false,36,d); });
+gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+gl.clearColor(0,0,0,0);
+
+let W, H;
+function medir(){
+  const dpr = Math.min(devicePixelRatio||1, 1.5);
+  W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr;
+  gl.viewport(0,0,cv.width,cv.height);
+}
+addEventListener("resize", medir); medir();
+
+// ----- gestos -----
+let giro = 0, inclG = 0, zoom = 1, panX = 0, panY = 0, arrastou = 0;
+const dedos = new Map();
+function aproximar(novo, fx, fy){
+  novo = Math.max(1, Math.min(7, novo));
+  const r = novo/zoom, dx = fx - W/2, dy = H/2 - fy;
+  panX = dx - (dx-panX)*r; panY = dy - (dy-panY)*r; zoom = novo;
+  if (zoom === 1) panX = panY = 0;
+}
+cv.addEventListener("wheel", e => { e.preventDefault(); aproximar(zoom*Math.exp(-e.deltaY*.0016), e.clientX, e.clientY); }, {passive:false});
+cv.addEventListener("dblclick", e => aproximar(zoom > 1.2 ? 1 : 3, e.clientX, e.clientY));
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX,e.clientY]); });
+for (const ev of ["pointerup","pointercancel"]) cv.addEventListener(ev, e => dedos.delete(e.pointerId));
+cv.addEventListener("pointermove", e => {
+  const ant = dedos.get(e.pointerId); if (!ant) return;
+  const dx = e.clientX-ant[0], dy = e.clientY-ant[1];
+  const outro = [...dedos].find(([id]) => id !== e.pointerId);
+  dedos.set(e.pointerId, [e.clientX,e.clientY]);
+  if (outro){
+    const [ox,oy] = outro[1];
+    const d0 = Math.hypot(ant[0]-ox, ant[1]-oy), d1 = Math.hypot(e.clientX-ox, e.clientY-oy);
+    panX += dx/2; panY -= dy/2;
+    if (d0 > 0) aproximar(zoom*d1/d0, (e.clientX+ox)/2, (e.clientY+oy)/2);
+  } else if (zoom > 1.05){ panX += dx; panY -= dy; }
+  else { arrastou += dx*.008; inclG = Math.max(-.7, Math.min(.7, inclG + dy*.005)); }
+});
+
+// ----- música (melodia própria, gerada no navegador) -----
+function tocar(){
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  const au = new AC();
+  const acordes = [[220,261.6,329.6,493.9],[174.6,261.6,329.6,440],[146.8,220,293.7,349.2],[164.8,246.9,329.6,392]];
+  let n = 0;
+  setInterval(() => {
+    if (document.hidden) return;
+    const a = acordes[(n>>3)%4], o = au.createOscillator(), g = au.createGain(), t = au.currentTime;
+    o.type = "sine"; o.frequency.value = a[[0,2,3,1,3,2,1,2][n%8]]*2;
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.05,t+.05);
+    g.gain.exponentialRampToValueAtTime(.0001,t+2.6);
+    o.connect(g).connect(au.destination); o.start(t); o.stop(t+2.7); n++;
+  }, 560);
+}
+
+// ----- animação -----
+let inicio = null, fraseAtual = -1;
+$("abrir").onclick = () => { $("inicio").classList.add("oculto"); $("abrir").disabled = true; inicio = performance.now(); tocar(); };
+if (NOME) $("titulo").textContent = NOME + ", plantei um jardim pra você";
+
+function legenda(t){
+  const i = t < 3 ? -1 : Math.min(FRASES.length-1, Math.floor((t-3)/5.5));
+  if (i === fraseAtual) return;
+  fraseAtual = i; $("frase").classList.add("oculto");
+  setTimeout(() => {
+    $("frase").textContent = i === FRASES.length-1 && NOME ? FRASES[i].replace(" ❤", ", " + NOME + " ❤") : FRASES[i];
+    $("frase").classList.remove("oculto");
+  }, 900);
+}
+
+function quadro(agora){
+  // antes de abrir, só os vaga-lumes (nada mais nasceu ainda)
+  const t = inicio === null ? -5 : (agora-inicio)/1000 * (calmo ? 3 : 1);
+  const relogio = agora/1000;
+  const balanco = calmo ? 0 : Math.sin(relogio*.2)*.6;
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(U.t, t);
+  gl.uniform1f(U.giro, arrastou + (zoom < 1.1 ? balanco : balanco*.1));
+  gl.uniform1f(U.incl, inclG + .17);
+  gl.uniform1f(U.zoom, zoom);
+  gl.uniform1f(U.escala, Math.min(W/(movel?4.2:9.4), H/7.6));
+  gl.uniform2f(U.tela, W, H);
+  gl.uniform2f(U.pan, panX, panY + H*.035);
+  gl.drawArrays(gl.POINTS, 0, TOTAL);
+  if (inicio !== null){
+    legenda(t);
+    const longe = zoom < 1.4;
+    $("frase").style.visibility = longe ? "" : "hidden";
+    $("dica").classList.toggle("oculto", !(longe && t > 22));
+  }
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
