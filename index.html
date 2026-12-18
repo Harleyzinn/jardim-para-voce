@@ -21,6 +21,7 @@
   h1{font-weight:400;font-style:italic;font-size:clamp(28px,7vw,52px);margin:0 0 28px;text-shadow:0 0 24px #a040ff}
   button{font:italic 18px Georgia,serif;color:#fff;background:#7b2ccf;border:0;border-radius:99px;padding:14px 34px;cursor:pointer;box-shadow:0 0 34px #c77dffaa}
   #frase{position:fixed;left:0;right:0;bottom:calc(4vh + env(safe-area-inset-bottom));text-align:center;padding:0 24px;font-style:italic;font-size:clamp(19px,4.8vw,30px);line-height:1.5;text-shadow:0 0 18px #000,0 0 8px #000;transition:opacity 1.6s;pointer-events:none}
+  #frase::before{content:"";position:absolute;inset:-34px 0 calc(-6vh);background:linear-gradient(transparent,#06010fcc 55%);z-index:-1}
   #dica{position:fixed;top:calc(16px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:13px;font-style:italic;opacity:.6;pointer-events:none;transition:opacity 1.4s}
   @media (prefers-reduced-motion:reduce){body::before{animation:none}}
 </style>
@@ -62,7 +63,7 @@ function ponto(x,y,z, cor, tam, nasce, vibra=1){
   dados.push(x,y,z, cor[0],cor[1],cor[2], tam, nasce, vibra);
 }
 
-const ROXO=[.55,.18,.95], LILAS=[.78,.55,1], BRANCO=[1,.94,1], AZUL=[.3,.22,.9], ROSA=[1,.45,.85], OURO=[1,.85,.45];
+const ROXO=[.6,.1,.95], LILAS=[.85,.45,1], BRANCO=[1,.94,1], AZUL=[.3,.22,.9], ROSA=[1,.45,.85], OURO=[1,.85,.45];
 
 // Uma flor de maracujá: 10 pétalas pontudas, coroa de filamentos e o miolo.
 function flor(cx,cy,cz, R, nasce, incX=0, incY=0){
@@ -82,7 +83,7 @@ function flor(cx,cy,cz, R, nasce, incX=0, incY=0){
       if (j%9 === 1) v = 0;                                  // nervura do meio
       const larg = .42*Math.pow(Math.sin(Math.PI*Math.min(1,.08+u*.92)), .8)*(1-u*u*.35);
       const r = R*fora*(.16 + .84*u), da = v*larg*R/Math.max(r,.01)*.62;
-      const cor = borda || v === 0 ? mistura(LILAS,BRANCO,u*.7) : mistura(ROXO,LILAS,u*.8+rnd(.2));
+      const cor = borda || v === 0 ? mistura([1,.4,.85],BRANCO,u*.5) : mistura(ROXO,[.95,.35,.9],u*.85+rnd(.2));
       P(a+da, r, fundo + u*u*.16*R + v*v*.05*R, cor, borda?.022:.017, nasce + u*2.2 + rnd(.3));
     }
   }
@@ -184,7 +185,7 @@ function taca(x,y,z, R, petalas, abre, cor, giroP, nasce, n){
       const larg = R*.62*Math.pow(Math.sin(Math.PI*(.08+.78*u)),.6);
       const phi = abre*(.5+.7*u), r = R*u*Math.sin(phi) + .02 - v*v*larg*.2;
       ponto(x+Math.cos(a)*r - Math.sin(a)*v*larg, y+R*u*Math.cos(phi)+v*v*larg*.25, z+Math.sin(a)*r + Math.cos(a)*v*larg,
-            borda ? mistura(cor,BRANCO,.55) : mistura(cor,ROXO,1-u), borda?.022:.018, nasce+u*1.6+rnd(.3));
+            borda ? mistura(cor,BRANCO,.25) : mistura(cor,ROXO,(1-u)*.65), borda?.022:.018, nasce+u*1.6+rnd(.3));
     }
   }
 }
@@ -215,9 +216,9 @@ function lavanda(x,z,topo,t){
 }
 
 // ----- composição -----
-const RX = movel ? 3.1 : 5, RZ = 2.8;
+const RX = movel ? 4.6 : 7.8, RZ = 4.4;
 // grama e chão
-for (let i=0;i<(movel?650:1300);i++){
+for (let i=0;i<(movel?1300:3200);i++){
   const a=rnd(TAU), d=Math.sqrt(rnd(1)), x=Math.cos(a)*d*RX*1.15, z=Math.sin(a)*d*RZ*1.15;
   const h=rnd(.45,.12), torto=rnd(.16,-.16), n=Math.round(14*D);
   for (let k=0;k<n;k++){ const s=k/n; ponto(x+torto*s*s, CHAO+h*s, z, mistura([.08,.2,.45],VERDE_C,s*rnd(1,.5)), .017*(1-s*.5), d*3+s); }
@@ -225,27 +226,50 @@ for (let i=0;i<(movel?650:1300);i++){
 // canteiros: espalha em espiral pra não amontoar, deixando o meio pro arco
 {
   const tipos = [
-    (x,z,t) => rosa(x,z,rnd(-1.5,-2.3), rnd(.44,.34), [[.95,.2,.5],[.7,.25,1],[1,.5,.75]][Math.random()*3|0], t),
-    (x,z,t) => tulipa(x,z,rnd(-1.6,-2.4), rnd(.52,.4), [[1,.35,.6],[.55,.4,1],[1,.65,.45]][Math.random()*3|0], t),
-    (x,z,t) => margarida(x,z,rnd(-1.8,-2.6), rnd(.34,.24), [[.75,.65,1],[1,.6,.85]][Math.random()*2|0], t),
+    (x,z,t) => rosa(x,z,rnd(-1.5,-2.3), rnd(.52,.4), [[1,.08,.35],[1,.25,.6],[.75,.2,1],[1,.45,.35]][Math.random()*4|0], t),
+    (x,z,t) => tulipa(x,z,rnd(-1.6,-2.4), rnd(.6,.46), [[1,.3,.3],[1,.6,.15],[.35,.45,1],[1,.3,.7]][Math.random()*4|0], t),
+    (x,z,t) => margarida(x,z,rnd(-1.8,-2.6), rnd(.4,.28), [[.45,.7,1],[1,.45,.75],[1,.75,.3]][Math.random()*3|0], t),
     (x,z,t) => lavanda(x,z,rnd(-1.4,-2.2), t)
   ];
-  const quantos = movel ? 30 : 48;
+  const quantos = movel ? 72 : 150;
   for (let i=0;i<quantos;i++){
-    const d = Math.sqrt((i+.5)/quantos)*.82+.18, a = i*2.39996;
+    const d = Math.sqrt((i+.5)/quantos)*.86+.14, a = i*2.39996;
     let x = Math.cos(a)*d*RX + rnd(.2,-.2), z = Math.sin(a)*d*RZ + rnd(.2,-.2);
     if (z > .9 && Math.abs(x) < 1.2) x += x<0 ? -1.3 : 1.3;          // não tampa a flor do meio
-    tipos[i%4](x, z, 1 + d*5 + rnd(1.5));
+    tipos[i%4](x, z, 1 + d*7 + rnd(1.5));
   }
 }
 // lua crescente
 for (let i=0;i<2200*D;){
   const x=rnd(1,-1), y=rnd(1,-1);
   if (x*x+y*y>1 || (x-.45)*(x-.45)+(y-.2)*(y-.2)<.75) continue;
-  ponto((movel?-1.5:-3.4)+x*.55, 2.9+y*.55, -2.6, mistura(LILAS,BRANCO,rnd(1)), .024, 1+rnd(3), 0); i++;
+  ponto((movel?-1.6:-4)+x*.6, 3+y*.6, -3.4, mistura(LILAS,BRANCO,rnd(1)), .024, 1+rnd(3), 0); i++;
 }
+// halo da lua e neblina rente ao chão (pontos grandes e fraquinhos)
+for (let i=0;i<260*D;i++){
+  const a=rnd(TAU), d=rnd(1);
+  ponto((movel?-1.6:-4)+Math.cos(a)*d*1.3, 3+Math.sin(a)*d*1.3, -3.6, [.09,.05,.16], rnd(.3,.15), 2+rnd(3), 0);
+}
+for (let i=0;i<420*D;i++){
+  const a=rnd(TAU), d=Math.sqrt(rnd(1));
+  ponto(Math.cos(a)*d*RX, CHAO+rnd(.5), Math.sin(a)*d*RZ, mistura([.07,.02,.14],[.02,.07,.13],rnd(1)), rnd(.75,.4), 3+rnd(5), 1);
+}
+// coraçãozinho de luz sobre a flor
+for (let i=0;i<700*D;i++){
+  const a=rnd(TAU), k=i%4 ? 1 : Math.sqrt(rnd(1));
+  const x=16*Math.sin(a)**3, y=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);
+  ponto(x*k*.026+rnd(.015,-.015), 3.45+y*k*.026+rnd(.015,-.015), rnd(.06,-.06), mistura([1,.15,.5],[1,.65,.8],rnd(1)), .022, 26+rnd(3), .6);
+}
+// pétalas caindo: a queda é calculada na placa de vídeo
+for (let i=0;i<(movel?70:160);i++){
+  const x=rnd(RX,-RX), y=rnd(4,-3), z=rnd(RZ,-RZ), cor=mistura([1,.25,.6],[.95,.7,1],rnd(1));
+  for (let k=0;k<9;k++) ponto(x+(k%3)*.025, y+(k/3|0)*.022, z, cor, .024, 4+rnd(4), 8);
+}
+// estrelas cadentes: cada uma é um rastro de pontos
+for (let e=0;e<3;e++)
+  for (let k=0;k<46;k++) ponto(e, k/46, -3.5, mistura(BRANCO,[.5,.4,1],k/46), .035*(1-k/52), 6, 6);
 // borboletas: guardam só o formato; o voo e o bater de asas são feitos na placa de vídeo
-for (let b=0;b<(movel?6:10);b++){
+for (let b=0;b<(movel?10:22);b++){
   const cor = [[1,.55,.9],[.55,.7,1],OURO,LILAS][b%4];
   for (let i=0;i<150*D;i++){
     const a=rnd(TAU), borda=i%3===0, d=borda?1:Math.sqrt(rnd(1)), cima=i%5<3;
@@ -260,8 +284,8 @@ for (const l of [-1,1]){
   for (let i=0;i<5;i++)
     ramo([[0,-3.1,0],[l*rnd(.7,.2),-3.2-rnd(.1),rnd(.5,-.5)],[l*rnd(1.7,.8),-3.35-rnd(.35),rnd(.8,-.8)]], .3+i*.2, 3, .012);
   // ramos que sobem e emolduram
-  const arco = [[0,-3,0],[l*.9,-2.5,.3*l],[l*1.75,-1.2,-.2],[l*1.85,.5,.35],[l*1.7,2,-.3*l],[l*1.05,2.85,.1],[l*.3,2.7,.3]];
-  ramo(arco, 2, 12, .045);
+  const arco = [[0,-3,0],[l*1.05,-2.1,.15*l],[l*2.05,-.6,-.1],[l*2.35,1.15,.15],[l*1.8,2.55,-.1*l],[l*.8,2.8,.05],[0,1.95,0]];
+  ramo(arco, 2, 12, .06); ramo(arco.map(([x,y,z]) => [x*.97, y+.02, z+.08]), 2.6, 12, .035);
   for (let i=2;i<12;i++){
     const t = i/12.5, [x,y,z] = curva(arco,t), quando = 2 + t*12;
     gavinha(x,y,z, (i%2?-l:l), rnd(.55,.3), quando);
@@ -274,13 +298,13 @@ for (const [a,b,t] of [[[.05,-1.7,0],[-1,-.7,.5],6],[[0,-1.2,0],[1.05,-.55,-.5],
   gavinha(...b, Math.sign(b[0]), .45, t+3);
 }
 flor( 0,   .45,  .05, 1.12,  8,  .12, 0);
-flor(-1.32, 2.05,  .35, .46, 14,  .25, .45);
-flor( 1.62,  .75, -.25, .42, 15.5, .1, -.6);
+flor(-1.75, 2.1,  .3, .46, 14,  .25, .45);
+flor( 2.05,  .95, -.2, .42, 15.5, .1, -.6);
 flor( 1.02, -.62,  .55, .3,  17,  -.15, -.3);
 flor(-1.05, -.72, -.5,  .26, 18,  -.1,  .4);
 // vaga-lumes e poeira de luz (já nascem acesos, flutuando)
 for (let i=0;i<(movel?500:1100);i++)
-  ponto(rnd(6,-6), rnd(4,-3), rnd(3,-3), mistura(ROXO,BRANCO,rnd(1)), i%40?rnd(.02,.008):.08, -10, 9);
+  ponto(rnd(8.5,-8.5), rnd(4.5,-3), rnd(4.5,-4.5), mistura(ROXO,BRANCO,rnd(1)), i%40?rnd(.02,.008):.08, -10, 9);
 
 const TOTAL = dados.length/9;
 
@@ -298,24 +322,33 @@ uniform float t, giro, incl, zoom, escala; uniform vec2 tela, pan;
 out vec3 cor; out float a;
 void main(){
   float q = smoothstep(0.0, 1.4, t - nasce);
-  float f = float(gl_VertexID);
+  float f = float(gl_VertexID), some = 1.0;
   vec3 m = p + vibra*0.011*vec3(sin(t*1.3+p.y*3.0), sin(t*1.1+p.x*4.0), cos(t+p.y*2.0));
   if (vibra >= 10.0){
     float b = vibra - 10.0, v = t*(0.16 + 0.015*b) + b*2.3;
     float bate = abs(sin(t*9.0 + b));
     m = vec3(p.x*(0.25+0.75*bate), p.y + abs(p.x)*(1.0-bate)*0.6, 0.0)
-      + vec3(sin(v)*(1.4+mod(b,3.0)*0.8), -0.6 + sin(v*2.3+b)*0.9 + mod(b,4.0)*0.35, cos(v*1.4+b)*1.8);
+      + vec3(sin(v)*(1.4+mod(b,5.0)*1.0), -0.6 + sin(v*2.3+b)*0.9 + mod(b,4.0)*0.35, cos(v*1.4+b)*3.2);
+  } else if (vibra == 8.0){
+    float v = 0.22 + 0.12*fract(p.x*7.13);
+    m.y = 3.8 - mod(3.8 - p.y + t*v, 7.0);
+    m.x += sin(t*0.9 + p.z*5.0)*0.35; m.z += cos(t*0.7 + p.x*3.0)*0.25;
+  } else if (vibra == 6.0){
+    float ciclo = fract((t + p.x*3.7)/9.0)*9.0;          // passa por 1,4s a cada 9s
+    float anda = ciclo/1.4 - p.y*0.22;
+    m = vec3(-4.5 + p.x*2.6 + anda*4.5, 4.6 - p.x*0.5 - anda*1.9, p.z);
+    some = step(ciclo, 1.4)*step(0.0, anda)*(1.0 - p.y);
   } else if (vibra > 1.0) m.y += sin(t*0.25+f)*0.25;
   if (vibra < 10.0) m += (1.0-q)*(1.0-q)*0.35*vec3(sin(f), cos(f*1.7), sin(f*2.3));
   float x = m.x*cos(giro) - m.z*sin(giro), z = m.x*sin(giro) + m.z*cos(giro);
   float y = m.y*cos(incl) - z*sin(incl), z2 = m.y*sin(incl) + z*cos(incl);
-  float persp = 8.0/(8.0 - clamp(z2, -5.0, 5.0));
+  float persp = 11.0/(11.0 - clamp(z2, -6.5, 6.5));
   vec2 s = vec2(x, y)*persp*escala*zoom + pan;
   gl_Position = vec4(s*2.0/tela, 0, 1);
   float pisca = 0.82 + 0.18*sin(t*2.2 + f*0.37);
   gl_PointSize = tam*escala*persp*pow(zoom, 0.8)*3.6*(0.3+0.7*q);
   cor = c*clamp(0.85 + z2*0.22, 0.45, 1.25);
-  a = q*pisca;
+  a = q*pisca*some;
 }`));
 gl.attachShader(prog, sombreador(gl.FRAGMENT_SHADER, `#version 300 es
 precision mediump float; in vec3 cor; in float a; out vec4 saida;
@@ -345,10 +378,10 @@ addEventListener("resize", medir); medir();
 let giro = 0, inclG = 0, zoom = 1, panX = 0, panY = 0, arrastou = 0;
 const dedos = new Map();
 function aproximar(novo, fx, fy){
-  novo = Math.max(1, Math.min(7, novo));
+  novo = Math.max(.55, Math.min(7, novo));
   const r = novo/zoom, dx = fx - W/2, dy = H/2 - fy;
   panX = dx - (dx-panX)*r; panY = dy - (dy-panY)*r; zoom = novo;
-  if (zoom === 1) panX = panY = 0;
+  if (zoom <= 1) panX = panY = 0;
 }
 cv.addEventListener("wheel", e => { e.preventDefault(); aproximar(zoom*Math.exp(-e.deltaY*.0016), e.clientX, e.clientY); }, {passive:false});
 cv.addEventListener("dblclick", e => aproximar(zoom > 1.2 ? 1 : 3, e.clientX, e.clientY));
@@ -407,11 +440,11 @@ function quadro(agora){
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform1f(U.t, t);
   gl.uniform1f(U.giro, arrastou + (zoom < 1.1 ? balanco : balanco*.1));
-  gl.uniform1f(U.incl, inclG + .17);
+  gl.uniform1f(U.incl, inclG + .25);
   gl.uniform1f(U.zoom, zoom);
-  gl.uniform1f(U.escala, Math.min(W/(movel?4.2:9.4), H/7.6));
+  gl.uniform1f(U.escala, W < H ? Math.min(W/5.5, H/8.6) : Math.min(W/10, H/8.4));
   gl.uniform2f(U.tela, W, H);
-  gl.uniform2f(U.pan, panX, panY + H*.035);
+  gl.uniform2f(U.pan, panX, panY + H*.02);
   gl.drawArrays(gl.POINTS, 0, TOTAL);
   if (inicio !== null){
     legenda(t);
